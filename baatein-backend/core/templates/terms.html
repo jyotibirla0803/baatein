@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Terms{% endblock %}{% block heading %}Terms of use{% endblock %}
+{% block body %}<p><strong>Draft for legal review.</strong> These terms are between you and {{ business }}.</p>
+<ul><li>You must be 18 or older and use your own number.</li>
+<li>Hosts must be 18 or older, record only their own voice, keep conversations respectful, and never ask for gifts, money or private contact.</li>
+<li>We block numbers, links and payment IDs in chat. Reports may lead to suspension.</li>
+<li>Baatein is for conversation. It is not medical, legal, financial or emergency help.</li>
+<li>No abuse, harassment, sexual content, asking for money, sharing contact details or recording others. We may suspend accounts that break these rules.</li>
+<li>Chat costs ₹{{ rates.chat }} and calls cost ₹{{ rates.call }} per started minute, counted from when the host accepts.</li>
+<li>Hosts receive {{ share }}% of session charges. The minimum withdrawal is ₹{{ minimum }}. [State payout time and tax deductions.]</li>
+<li>[State your refund rule, including failed calls and unused balance. As built, deleting an account forfeits the balance.]</li>
+<li>[State liability limits, governing law and disputes.]</li></ul>
+<p>Complaints: {{ officer }}, {{ email }}.</p>{% endblock %}

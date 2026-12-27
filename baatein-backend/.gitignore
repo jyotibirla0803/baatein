@@ -1,0 +1,6 @@
+private_media/
+.env
+secrets/
+backups/
+*.sqlite3
+staticfiles/

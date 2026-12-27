@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+android/
+ios/
+__pycache__/
+*.sqlite3
+private_media/
+staticfiles/
+.env
+secrets/
+backups/
+google-services.json
+firebase*.json
+*.keystore
+*.jks
+*.xapk
+*.apk

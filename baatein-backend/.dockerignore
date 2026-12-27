@@ -1,0 +1,6 @@
+.env
+secrets
+private_media
+backups
+*.sqlite3
+__pycache__

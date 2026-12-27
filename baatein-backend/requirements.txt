@@ -1,0 +1,8 @@
+django>=5,<6
+djangorestframework
+livekit-api
+firebase-admin
+gunicorn
+whitenoise
+psycopg[binary]
+redis
