@@ -63,3 +63,6 @@ if not DEBUG:
     CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS]
 CATEGORIES = ["Friendship", "Relationship", "Marriage", "Confidence", "Career"]
 BONUS_PERCENT = int(os.getenv("BONUS_PERCENT", "0"))  # recharge cashback; 0 hides the banner
+CONNECT_SECONDS = 45  # accepted call with no two-way audio ends free
+DROP_SECONDS = 30  # one side gone from a call
+CHAT_IDLE_SECONDS = 45  # one side stopped polling a chat

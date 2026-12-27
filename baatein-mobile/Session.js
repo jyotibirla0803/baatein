@@ -11,7 +11,10 @@ export default function Session({ session, me, onAccept, onEnd }) {
   const [text, setText] = useState('');
   const list = useRef(null);
   const path = `sessions/${session.id}/`;
-  const secs = Math.max(0, Math.floor((now - new Date(session.accepted || now)) / 1000));
+  // Count from the server's elapsed time, so a wrong phone clock cannot cut a call short.
+  const base = useRef({ at: Date.now(), elapsed: session.elapsed });
+  if (base.current.elapsed !== session.elapsed) base.current = { at: Date.now(), elapsed: session.elapsed };
+  const secs = session.connected ? base.current.elapsed + Math.max(0, Math.floor((now - base.current.at) / 1000)) : 0;
 
   useEffect(() => {
     const load = () => session.kind === 'chat' && api(path + 'messages').then(setMessages).catch(() => {});
@@ -22,7 +25,7 @@ export default function Session({ session, me, onAccept, onEnd }) {
   }, [session.id]);
 
   const end = () => api(path + 'end', {}).then(onEnd).catch(fail);
-  const over = !!session.accepted && secs >= session.max_minutes * 60;
+  const over = !!session.connected && secs >= session.max_minutes * 60;
   useEffect(() => { if (over) end(); }, [over]);
 
   const host = me.role === 'host';
@@ -44,7 +47,7 @@ export default function Session({ session, me, onAccept, onEnd }) {
         <T h>{other.name || 'User'}</T>
         <T big>{time}</T>
         <T small>₹{session.rate} per minute</T>
-        <CallAudio path={path} />
+        <CallAudio path={path} onSession={onAccept} />
       </View>
       <Btn icon="call" title="End call" onPress={end} />
       <Btn alt icon="flag-outline" title="Report and block" onPress={report} />

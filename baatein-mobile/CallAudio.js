@@ -3,9 +3,12 @@ import { AudioSession, LiveKitRoom, useConnectionState, useLocalParticipant, use
 import { api } from './api';
 import { Btn, T } from './ui';
 
-function Controls() {
+function Controls({ path, onSession }) {
   const state = useConnectionState();
   const others = useRemoteParticipants();
+  const both = state === 'connected' && others.length > 0;
+  // Ask the server to verify both are in, so the timer starts straight away.
+  useEffect(() => { if (both) api(path + 'connected', {}).then(onSession).catch(() => {}); }, [both]);
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
   return (
     <>
@@ -16,7 +19,7 @@ function Controls() {
   );
 }
 
-export default function CallAudio({ path }) {
+export default function CallAudio({ path, onSession }) {
   const [join, setJoin] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -31,8 +34,8 @@ export default function CallAudio({ path }) {
   if (!join) return <T>Connecting…</T>;
   return (
     <LiveKitRoom serverUrl={join.url} token={join.token} connect audio video={false}
-      onError={(e) => setError(e.message)}>
-      <Controls />
+      onError={(e) => setError(e.message)} onDisconnected={() => setError('Call disconnected. End the call and try again.')}>
+      <Controls path={path} onSession={onSession} />
     </LiveKitRoom>
   );
 }

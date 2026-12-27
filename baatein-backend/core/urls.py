@@ -10,5 +10,6 @@ urlpatterns = [path("otp/send", v.send_otp), path("otp/verify", v.verify_otp), p
     path("hosts/online", v.set_online), path("sessions", v.sessions),
     path("sessions/<int:pk>/audio", v.audio_token),
     path("sessions/<int:pk>/accept", v.accept_session),
+    path("sessions/<int:pk>/connected", v.connected),
     path("sessions/<int:pk>/end", v.end_session), path("sessions/<int:pk>/messages", v.messages),
     path("sessions/<int:pk>/rate", v.rate), path("sessions/<int:pk>/report", v.report)]

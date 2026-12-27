@@ -61,3 +61,7 @@ Run migrate after updating.
 
 ## Host approval
 A host can go online only when both "verified" (voice) and "18+ personally confirmed" are ticked. Admin records who ticked it and when.
+
+## Calls
+Billing starts only when LiveKit shows both people in the room, and stops if one side is gone for 30s.
+Keep `expire_sessions --loop` running. If you self-host LiveKit, set `room: { auto_create: false }`.

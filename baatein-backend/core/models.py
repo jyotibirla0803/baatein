@@ -46,6 +46,10 @@ class Session(models.Model):
     started = models.DateTimeField(auto_now_add=True)
     accepted = models.DateTimeField(null=True)  # billing starts here
     ended = models.DateTimeField(null=True)
+    connected = models.DateTimeField(null=True)  # both present: billing starts here
+    last_seen_both = models.DateTimeField(null=True)  # calls
+    caller_seen = models.DateTimeField(null=True)  # chats
+    host_seen = models.DateTimeField(null=True)
     cost = models.PositiveIntegerField(default=0)
     rating = models.PositiveSmallIntegerField(null=True)
 

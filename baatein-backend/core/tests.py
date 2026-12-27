@@ -40,7 +40,7 @@ class Flow(APITestCase):
         sid = self.start().data["id"]
         self.accept(sid)
         self.assertEqual(expire(), 0)
-        Session.objects.filter(pk=sid).update(accepted=timezone.now() - timedelta(minutes=11))
+        Session.objects.filter(pk=sid).update(connected=timezone.now() - timedelta(minutes=11))
         self.assertEqual(expire(), 1)
         self.c.refresh_from_db()
         self.assertEqual(self.c.balance, 0)
@@ -48,7 +48,7 @@ class Flow(APITestCase):
     def test_billing_once(self):
         sid = self.start().data["id"]
         self.accept(sid)
-        Session.objects.filter(pk=sid).update(accepted=timezone.now() - timedelta(seconds=90))
+        Session.objects.filter(pk=sid).update(connected=timezone.now() - timedelta(seconds=90))
         for _ in range(2):
             self.assertEqual(self.client.post(f"/api/sessions/{sid}/end").data["cost"], 20)
         self.c.refresh_from_db(); self.h.refresh_from_db()
@@ -57,7 +57,7 @@ class Flow(APITestCase):
     def test_never_overdraws(self):
         sid = self.start().data["id"]
         self.accept(sid)
-        Session.objects.filter(pk=sid).update(accepted=timezone.now() - timedelta(hours=2))
+        Session.objects.filter(pk=sid).update(connected=timezone.now() - timedelta(hours=2))
         self.client.post(f"/api/sessions/{sid}/end")
         self.c.refresh_from_db()
         self.assertEqual(self.c.balance, 0)
@@ -88,12 +88,13 @@ class Flow(APITestCase):
         sid = self.start().data["id"]
         url = f"/api/sessions/{sid}/audio"
         self.assertEqual(self.client.post(url).status_code, 400)
-        self.accept(sid)
+        with patch("core.audio.create"):
+            self.accept(sid)
         self.assertIn("token", self.client.post(url).data)
         self.client.force_authenticate(User.objects.create_user("y"))
         self.assertEqual(self.client.post(url).status_code, 404)
         self.client.force_authenticate(self.c)
-        with patch("core.audio.close") as close, self.captureOnCommitCallbacks(execute=True):
+        with patch("core.audio.close") as close, patch("core.audio.create"), self.captureOnCommitCallbacks(execute=True):
             self.client.post(f"/api/sessions/{sid}/end")
         close.assert_called_once()
         self.assertEqual(self.client.post(url).status_code, 400)
@@ -193,3 +194,12 @@ class Flow(APITestCase):
         self.assertEqual(self.start().status_code, 400)
         self.client.force_authenticate(User.objects.get(pk=self.h.pk))
         self.assertEqual(self.client.post("/api/hosts/online", {"online": True}).status_code, 403)
+
+    def test_abandoned_chat_stops_billing(self):
+        sid = self.start("chat").data["id"]
+        self.accept(sid)
+        now = timezone.now()
+        Session.objects.filter(pk=sid).update(connected=now - timedelta(minutes=5),
+            caller_seen=now - timedelta(minutes=4), host_seen=now)
+        self.assertEqual(expire(), 1)
+        self.assertEqual(Session.objects.get(pk=sid).cost, 5)

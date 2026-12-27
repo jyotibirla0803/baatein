@@ -174,7 +174,8 @@ def card(u):
 
 def data(s):
     return {"host": card(s.host), "caller": card(s.caller),"id": s.pk, "kind": s.kind, "rate": s.rate, "max_minutes": s.max_minutes,
-        "started": s.started, "accepted": s.accepted,
+        "started": s.started, "accepted": s.accepted, "connected": s.connected,
+        "elapsed": int((timezone.now() - s.connected).total_seconds()) if s.connected else 0,
         "ended": s.ended, "cost": s.cost}
 
 def mine(request, pk):
@@ -197,9 +198,10 @@ def messages(request, pk):
     s = mine(request, pk)
     if s.ended:
         raise ValidationError("Chat is closed.")
+    services.seen(s, request.user)
     if request.method == "POST":
         expired = (not s.accepted or
-            (timezone.now() - s.accepted).total_seconds() >= s.max_minutes * 60)
+            (timezone.now() - s.connected).total_seconds() >= s.max_minutes * 60)
         if s.kind != "chat" or expired:
             raise ValidationError("Chat is closed.")
         Message.objects.create(session=s, sender=request.user, text=safety.check(need(request, "text")[:500]))
@@ -241,12 +243,14 @@ def audio_token(request, pk):
     s = mine(request, pk)
     if not s.accepted:
         raise ValidationError("Waiting for the host to accept.")
-    left = int(s.max_minutes * 60 - (timezone.now() - s.accepted).total_seconds())
+    since = s.connected or timezone.now()
+    left = int(s.max_minutes * 60 - (timezone.now() - since).total_seconds())
     if s.kind != "call" or s.ended or left <= 0:
         raise ValidationError("Call is closed.")
     if not (settings.LIVEKIT_URL and settings.LIVEKIT_API_KEY and settings.LIVEKIT_API_SECRET):
         return Response({"detail": "Audio server not configured."}, status=503)
-    return Response({"url": settings.LIVEKIT_URL, "token": audio.token(s, request.user, left)})
+    # Short life: it is only needed to join, and stops late re-entry.
+    return Response({"url": settings.LIVEKIT_URL, "token": audio.token(s, request.user, min(left, 60))})
 
 @api_view(["POST"])
 def accept_session(request, pk):
@@ -315,3 +319,11 @@ def accept_rules(request):
     u.rules_accepted = timezone.now()
     u.save(update_fields=["rules_accepted"])
     return Response(me_data(u))
+
+@api_view(["POST"])
+def connected(request, pk):
+    s = mine(request, pk)
+    if s.kind == "call" and s.accepted and not s.ended and audio.configured():
+        services.check_call(s)
+        s.refresh_from_db()
+    return Response(data(s))

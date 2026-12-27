@@ -18,4 +18,4 @@ class Command(BaseCommand):
                 logging.getLogger(__name__).exception("expire failed")
             if not loop:
                 return
-            time.sleep(10)
+            time.sleep(3)

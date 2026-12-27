@@ -1,3 +1,4 @@
+import logging
 import math
 from datetime import timedelta
 from django.conf import settings
@@ -42,23 +43,33 @@ def ring_cutoff():
     return timezone.now() - timedelta(seconds=settings.RING_SECONDS)
 
 def accept(session, host):
+    now = timezone.now()
+    live = session.kind == "call" and audio.configured()
     ok = Session.objects.filter(pk=session.pk, host=host, accepted=None, ended=None,
-        started__gt=ring_cutoff()).update(accepted=timezone.now())
+        started__gt=ring_cutoff()).update(accepted=now, connected=None if live else now,
+        caller_seen=now, host_seen=now)
     if not ok:
         raise ValidationError("This request is no longer open.")
     session.refresh_from_db()
+    if live:
+        try:
+            audio.create(session)
+        except Exception:
+            end(session)
+            raise ValidationError("Calling is unavailable. You were not charged.")
     return session
 
 @transaction.atomic
-def end(session):
-    """Bill from acceptance, on server time. Safe to call twice."""
+def end(session, at=None):
+    """Bill only time both sides were connected, on server time. Safe to call twice."""
     now = timezone.now()
     if not Session.objects.filter(pk=session.pk, ended=None).update(ended=now):
         session.refresh_from_db()
         return session
     session.refresh_from_db()
-    if session.accepted:
-        minutes = max(1, math.ceil((now - session.accepted).total_seconds() / 60))
+    if session.connected:
+        seconds = (min(at or now, now) - session.connected).total_seconds()
+        minutes = max(1, math.ceil(seconds / 60))
         cost = min(minutes, session.max_minutes) * session.rate
         move(session.caller, -cost, f"{session.kind} #{session.pk}")
         move(session.host, cost * settings.HOST_SHARE_PERCENT // 100, f"earning #{session.pk}")
@@ -68,19 +79,51 @@ def end(session):
     transaction.on_commit(lambda: audio.close(session))
     return session
 
+def check_call(session):
+    """Ask LiveKit who is really in the room; never trust the phones for billing."""
+    people = audio.count(session)
+    now = timezone.now()
+    live = Session.objects.filter(pk=session.pk, ended=None)
+    if people is None:
+        return
+    if people >= 2:
+        live.filter(connected=None).update(connected=now)
+        live.update(last_seen_both=now)
+    elif session.connected:
+        last = session.last_seen_both or session.connected
+        if (now - last).total_seconds() > settings.DROP_SECONDS:
+            end(session, at=last)
+    elif (now - session.accepted).total_seconds() > settings.CONNECT_SECONDS:
+        end(session)
+
+def seen(session, user):
+    field = "caller_seen" if user.pk == session.caller_id else "host_seen"
+    Session.objects.filter(pk=session.pk).update(**{field: timezone.now()})
+
+def _tick(s):
+    now = timezone.now()
+    if not s.accepted:
+        if s.started <= ring_cutoff():
+            end(s)
+            User.objects.filter(pk=s.host_id).update(online=False)  # never answered
+    elif s.connected and now >= s.connected + timedelta(minutes=s.max_minutes):
+        end(s)
+    elif s.kind == "call" and audio.configured():
+        check_call(s)
+    elif s.kind == "chat":
+        oldest = min(s.caller_seen or s.accepted, s.host_seen or s.accepted)
+        if (now - oldest).total_seconds() > settings.CHAT_IDLE_SECONDS:
+            end(s, at=oldest)
+
 def expire():
-    """End unanswered requests and sessions past their paid time."""
+    """Run often: ends unanswered, dropped and used-up sessions."""
     count = 0
     for s in Session.objects.filter(ended=None):
-        if s.accepted:
-            stale = timezone.now() >= s.accepted + timedelta(minutes=s.max_minutes)
-        else:
-            stale = s.started <= ring_cutoff()
-        if stale:
-            s = end(s)
-            if not s.accepted:  # host never answered
-                User.objects.filter(pk=s.host_id).update(online=False)
-            count += 1
+        try:
+            _tick(s)
+            count += Session.objects.filter(pk=s.pk, ended__isnull=False).exists()
+        except Exception:  # one bad session must not stop the rest
+            logging.getLogger(__name__).exception("expire failed for session %s", s.pk)
     return count
 
 def delete_account(user):
