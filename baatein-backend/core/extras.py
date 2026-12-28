@@ -1,5 +1,9 @@
-"""Gender and favourite hosts."""
-from rest_framework.decorators import api_view
+"""Gender, favourite hosts and the public host list."""
+from django.conf import settings
+from django.db.models import Avg, F
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from .models import User
@@ -35,3 +39,19 @@ def favourite(request):
     else:
         request.user.favourites.remove(host)
     return Response(status=204)
+
+class BrowseThrottle(AnonRateThrottle):
+    scope = "browse"
+    rate = "60/min"
+
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([BrowseThrottle])
+def public_hosts(request):
+    """For visitors who are not signed in. No age, city or other personal detail."""
+    q = User.objects.filter(role="host", verified=True, age_confirmed=True, online=True, busy=False,
+        is_active=True).annotate(stars=Avg("received__rating")).order_by(F("stars").desc(nulls_last=True), "pk")
+    return Response({"rates": settings.RATES, "hosts": [{"id": h.pk, "name": h.name, "avatar": h.avatar,
+        "language": h.language, "category": h.category,
+        "rating": round(h.stars, 1) if h.stars else None} for h in q[:30]]})

@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as Store from 'expo-secure-store';
 import { api, setToken } from './api';
-import Login from './Login';
+import Guest from './Guest';
 import Home from './Home';
 import Edit from './EditProfile';
 import { Profile, Recents, Settings, Transactions, Wallet } from './Pages';
@@ -57,7 +57,7 @@ export default function App() {
   useEffect(() => (isHost ? registerPush() : undefined), [isHost]);
 
   let screen;
-  if (authed === false) screen = <Login onToken={login} />;
+  if (authed === false) screen = <Guest onToken={login} />;
   else if (!me) screen = <><T>Connecting…</T><Btn alt title="Log out" onPress={logout} /></>;
   else if (active) screen = <Session session={active} me={me} onAccept={(s) => { activeRef.current = s; setActive(s); }}
     onEnd={(s) => { activeRef.current = null; setActive(null); if (s?.cost && me.role === 'caller') setToRate(s); refresh(); }} />;
