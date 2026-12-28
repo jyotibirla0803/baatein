@@ -1,0 +1,103 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import * as Store from 'expo-secure-store';
+import { api, setToken } from './api';
+import Login from './Login';
+import Home from './Home';
+import { Edit, Profile, Recents, Settings, Transactions, Wallet } from './Pages';
+import Session from './Session';
+import { registerPush, clearPush } from './push';
+import { Btn, Face, C, Icon, T } from './ui';
+
+export default function App() {
+  const [authed, setAuthed] = useState(null);
+  const [me, setMe] = useState(null);
+  const [active, setActive] = useState(null);
+  const [toRate, setToRate] = useState(null);
+  const [tab, setTab] = useState('Home');
+
+  const activeRef = useRef(null);
+
+  const logout = useCallback(async () => {
+    activeRef.current = null;
+    setTab('Home');
+    await clearPush();
+    await Store.deleteItemAsync('token');
+    setToken(null); setMe(null); setActive(null); setToRate(null); setAuthed(false);
+  }, []);
+  const refresh = useCallback(async () => {
+    try {
+      const [user, list] = await Promise.all([api('me'), api('sessions')]);
+      setMe(user);
+      const open = list.find((s) => !s.ended) || null;
+      const last = activeRef.current && list.find((s) => s.id === activeRef.current.id);
+      if (last?.ended && last.cost && user.role === 'caller') setToRate(last);
+      activeRef.current = open;
+      setActive(open);
+    } catch (e) { if (e.status === 401) logout(); }
+  }, [logout]);
+  const login = async (token) => {
+    await Store.setItemAsync('token', token);
+    setToken(token); setAuthed(true);
+  };
+  useEffect(() => {
+    Store.getItemAsync('token').then((t) => { setToken(t); setAuthed(!!t); });
+  }, []);
+  // Polling also shows hosts new sessions, until push notifications are added.
+  useEffect(() => {
+    if (!authed) return;
+    refresh();
+    const t = setInterval(refresh, 4000);
+    return () => clearInterval(t);
+  }, [authed, refresh]);
+
+  const isHost = me?.role === 'host';
+  useEffect(() => (isHost ? registerPush() : undefined), [isHost]);
+
+  let screen;
+  if (authed === false) screen = <Login onToken={login} />;
+  else if (!me) screen = <><T>Connecting…</T><Btn alt title="Log out" onPress={logout} /></>;
+  else if (active) screen = <Session session={active} me={me} onAccept={(s) => { activeRef.current = s; setActive(s); }}
+    onEnd={(s) => { activeRef.current = null; setActive(null); if (s?.cost && me.role === 'caller') setToRate(s); refresh(); }} />;
+  else if (toRate) screen = (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 }}>
+      <Face id={toRate.host.avatar} size={96} />
+      <T h>How was your {toRate.kind}?</T>
+      <T small>You paid ₹{toRate.cost}</T>
+      <View style={{ flexDirection: 'row' }}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable key={n} accessibilityLabel={`${n} stars`} style={{ padding: 8 }}
+            onPress={() => api(`sessions/${toRate.id}/rate`, { stars: n }).catch(() => {}).finally(() => setToRate(null))}>
+            <Icon name="star" size={38} color={C.sun} />
+          </Pressable>
+        ))}
+      </View>
+      <Btn alt title="Skip" onPress={() => setToRate(null)} />
+    </View>
+  );
+  else {
+    const props = { me, refresh, go: setTab, back: () => setTab(tab === 'Profile' ? 'Home' : 'Profile'), onLogout: logout };
+    const Page = { Home, Recents, Profile, Edit, Wallet, Transactions, Settings }[tab];
+    screen = <Page {...props} />;
+  }
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, padding: 16 }}>
+        <View style={{ flex: 1 }}>{screen}</View>
+        {me && !active && !toRate && ['Home', 'Recents'].includes(tab) && (
+          <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
+            {[['Home', 'home'], ['Recents', 'time']].map(([x, icon]) => (
+              <Pressable key={x} accessibilityRole="tab" accessibilityState={{ selected: x === tab }}
+                onPress={() => setTab(x)} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+                <Icon name={x === tab ? icon : `${icon}-outline`} size={24} color={x === tab ? C.brand : C.mut} />
+                <T small color={x === tab ? C.brand : C.mut}>{x}</T>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}

@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Baatein",
+    "slug": "baatein",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-secure-store",
+      "@livekit/react-native-expo-plugin",
+      "@config-plugins/react-native-webrtc"
+    ],
+    "android": {
+      "package": "com.example.baatein"
+    },
+    "ios": {
+      "bundleIdentifier": "com.example.baatein"
+    }
+  }
+}
