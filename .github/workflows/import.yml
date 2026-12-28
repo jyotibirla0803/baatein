@@ -1,0 +1,24 @@
+name: Import project bundle
+on:
+  push:
+    paths: [baatein.bundle]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Unpack bundle into main
+        run: |
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git bundle verify baatein.bundle
+          git fetch ./baatein.bundle main
+          git merge --no-commit --allow-unrelated-histories -X theirs FETCH_HEAD
+          git rm -q baatein.bundle
+          git commit -m "Import Baatein project"
+          git push origin HEAD:main
