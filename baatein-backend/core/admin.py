@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
@@ -7,9 +8,31 @@ from django.utils.html import format_html
 from . import services
 from .models import User, Entry, Session, Report, Withdrawal, Payment
 
+HOST_ONLY = {"voice", "verified", "age_confirmed", "age_confirmed_by", "age_confirmed_at"}
+
+class UserForm(forms.ModelForm):
+    add_balance = forms.IntegerField(label="Add balance (₹)", required=False, min_value=1, max_value=10000,
+        help_text="For testing or goodwill. Recorded in the caller’s history.")
+
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
-    list_display = ["phone", "name", "role", "verified", "age_confirmed", "online", "balance", "is_active"]
+    form = UserForm
+
+    def get_fields(self, request, obj=None):
+        fields = list(self.fields)
+        if obj and obj.role == "caller":  # callers need no approval
+            fields = [f for f in fields if f not in HOST_ONLY]
+            if request.user.is_superuser:
+                fields.append("add_balance")
+        return fields
+
+    @admin.display(description="Approval")
+    def approval(self, user):
+        if user.role == "caller":
+            return "Auto verified"
+        return "Approved" if user.verified and user.age_confirmed else "Pending"
+
+    list_display = ["phone", "name", "role", "approval", "online", "balance", "is_active"]
     list_filter = ["role", "verified", "is_active"]
     fields = ["phone", "name", "role", "language", "dob", "avatar", "city", "bio", "category", "voice", "verified", "age_confirmed", "age_confirmed_by", "age_confirmed_at", "is_active", "balance"]
     readonly_fields = ["balance", "voice", "age_confirmed_by", "age_confirmed_at"]
@@ -22,6 +45,9 @@ class UserAdmin(admin.ModelAdmin):
             if not obj.age_confirmed:
                 obj.online = False
         super().save_model(request, obj, form, change)
+        amount = form.cleaned_data.get("add_balance")
+        if amount and request.user.is_superuser and obj.role == "caller":
+            services.move(obj, amount, "top-up by admin")
 
     @admin.display(description="Voice clip")
     def voice(self, user):
