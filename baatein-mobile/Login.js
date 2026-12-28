@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
-import { api, site } from './api';
+import { api, setToken, site } from './api';
+import DateField from './DateField';
+import { GENDERS } from './gender';
 import { Btn, C, Card, Chip, Field, Icon, T, fail } from './ui';
 
 const LANGS = ['Hindi', 'Gujarati', 'Tamil', 'English'];
 
 export default function Login({ onToken }) {
-  const [f, set] = useState({ phone: '', code: '', dob: '', name: '', language: 'Hindi', role: 'caller', consent: false });
+  const [f, set] = useState({ phone: '', code: '', dob: '', name: '', language: 'Hindi', role: 'caller', consent: false, gender: '' });
   const [sent, setSent] = useState(false);
   const bind = (key) => ({ value: f[key], onChangeText: (v) => set({ ...f, [key]: v }) });
   async function send() {
@@ -17,7 +19,12 @@ export default function Login({ onToken }) {
     } catch (e) { fail(e); }
   }
   async function verify() {
-    try { onToken((await api('otp/verify', f)).token); } catch (e) { fail(e); }
+    try {
+      const { token } = await api('otp/verify', f);
+      setToken(token);
+      if (f.gender) await api('me/gender', { gender: f.gender }).catch(() => {});
+      onToken(token);
+    } catch (e) { fail(e); }
   }
   const Role = ({ id, icon, title, note }) => (
     <Pressable style={{ flex: 1 }} onPress={() => set({ ...f, role: id })} accessibilityRole="button">
@@ -43,7 +50,11 @@ export default function Login({ onToken }) {
             <Role id="host" icon="mic" title="I want to host" note="Earn by talking" />
           </View>
           <Field label="Name" {...bind('name')} />
-          <Field label="Date of birth" placeholder="YYYY-MM-DD" {...bind('dob')} />
+          <DateField label="Date of birth" value={f.dob} onChange={(dob) => set({ ...f, dob })} />
+          <T small style={{ marginVertical: 8 }}>Gender</T>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {GENDERS.map(([id, title]) => <Chip key={id} title={title} on={f.gender === id} onPress={() => set({ ...f, gender: id })} />)}
+          </View>
           <T small style={{ marginVertical: 8 }}>Language</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {LANGS.map((l) => <Chip key={l} title={l} on={f.language === l} onPress={() => set({ ...f, language: l })} />)}

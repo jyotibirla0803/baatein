@@ -13,6 +13,9 @@ class User(AbstractUser):
     language = models.CharField(max_length=20, default="Hindi")
     dob = models.DateField(null=True)
     avatar = models.PositiveSmallIntegerField(default=0)
+    gender = models.CharField(max_length=6, blank=True,
+        choices=[("female", "Female"), ("male", "Male"), ("other", "Other")])
+    favourites = models.ManyToManyField("self", symmetrical=False, blank=True, related_name="+")
     city = models.CharField(max_length=40, blank=True)
     bio = models.CharField(max_length=120, blank=True)
     category = models.CharField(max_length=20, blank=True)
@@ -29,6 +32,14 @@ class User(AbstractUser):
     push_token = models.CharField(max_length=512, blank=True)
     voice_clip = models.FileField(upload_to=clip_path, blank=True)
     blocked = models.ManyToManyField("self", symmetrical=False, blank=True)
+
+    def save(self, *args, **kwargs):
+        erased = self.username.startswith("deleted-")
+        if erased:
+            self.gender = ""
+        super().save(*args, **kwargs)
+        if erased:
+            self.favourites.clear()
 
 class Entry(models.Model):
     """Every change to a balance, for audit."""

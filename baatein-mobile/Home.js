@@ -2,19 +2,31 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { api } from './api';
 import VoiceCheck from './VoiceCheck';
-import { Btn, C, Card, Chip, Face, Icon, Pill, T, fail } from './ui';
+import { Btn, C, Card, Chip, Face, Field, Icon, Pill, T, fail } from './ui';
 
 const row = { flexDirection: 'row', alignItems: 'center', gap: 12 };
 
 export default function Home({ me, go, refresh }) {
   const [hosts, setHosts] = useState([]);
   const [filter, setFilter] = useState('All');
+  const [extra, setExtra] = useState({ favourites: [], genders: {} });
+  const [who, setWho] = useState('');
+  const [query, setQuery] = useState('');
   const host = me.role === 'host';
-  const load = useCallback(() => { if (!host) api('hosts').then(setHosts).catch(() => {}); }, [host]);
+  const load = useCallback(() => {
+    if (host) return;
+    api('hosts').then(setHosts).catch(() => {});
+    api('me/extra').then(setExtra).catch(() => {});
+  }, [host]);
   useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
   const run = (path, body) => api(path, body).then(refresh).catch(fail);
   const start = (id, kind) => run('sessions', { host: id, kind });
-  const shown = hosts.filter((h) => filter === 'All' || (filter === 'Star' ? h.rating >= 4.8 : h.category === filter));
+  const fav = (id) => extra.favourites.includes(id);
+  const like = (id) => api('favourites', { host: id, on: !fav(id) }).then(load).catch(fail);
+  const match = query.trim().toLowerCase();
+  const shown = hosts.filter((h) => (filter === 'All' || (filter === 'Star' ? h.rating >= 4.8 : filter === 'Favourites' ? fav(h.id) : h.category === filter))
+    && (!who || extra.genders[h.id] === who)
+    && (!match || `${h.name} ${h.city}`.toLowerCase().includes(match)));
   const random = () => shown.length ? start(shown[Math.floor(Math.random() * shown.length)].id, 'call')
     : fail(new Error('No hosts are free right now.'));
 
@@ -66,9 +78,14 @@ export default function Home({ me, go, refresh }) {
             </Card>
             <T h style={{ marginVertical: 6 }}>Featured hosts</T>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: 12 }}>
-              {['All', 'Star', 'Friendship', 'Relationship', 'Marriage', 'Confidence', 'Career'].map((x) =>
+              {['All', 'Favourites', 'Star', 'Friendship', 'Relationship', 'Marriage', 'Confidence', 'Career'].map((x) =>
                 <Chip key={x} title={x} on={x === filter} onPress={() => setFilter(x)} />)}
             </ScrollView>
+            <Field placeholder="Search name or city" value={query} onChangeText={setQuery} style={{ marginTop: 0, marginBottom: 10 }} />
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              {[['', 'Everyone'], ['female', 'Female'], ['male', 'Male']].map(([id, title]) =>
+                <Chip key={title} title={title} on={who === id} onPress={() => setWho(id)} />)}
+            </View>
             {shown.length === 0 && <T small center style={{ padding: 24 }}>No hosts are free here right now.</T>}
             {shown.map((h) => (
               <Card key={h.id}>
@@ -79,7 +96,12 @@ export default function Home({ me, go, refresh }) {
                     <View style={[row, { gap: 4 }]}><Icon name="star" size={14} color={C.sun} /><T small>{h.rating ?? 'New'}</T></View>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <T h numberOfLines={1}>{h.name || 'Host'} <T small>· {h.age} Y</T></T>
+                    <View style={row}>
+                      <T h numberOfLines={1} style={{ flex: 1 }}>{h.name || 'Host'} <T small>· {h.age} Y</T></T>
+                      <Pressable onPress={() => like(h.id)} accessibilityLabel={fav(h.id) ? 'Remove favourite' : 'Add favourite'} style={{ padding: 4 }}>
+                        <Icon name={fav(h.id) ? 'heart' : 'heart-outline'} size={24} color={C.brand} />
+                      </Pressable>
+                    </View>
                     <T small>{[h.city, h.language].filter(Boolean).join(' · ')}</T>
                     <T style={{ fontWeight: '800', marginTop: 4 }}>₹{me.rates.call}/min</T>
                     <View style={{ flexDirection: 'row', gap: 8 }}>

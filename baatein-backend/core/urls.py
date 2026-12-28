@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views as v
+from . import extras as x
 urlpatterns = [path("otp/send", v.send_otp), path("otp/verify", v.verify_otp), path("me", v.me),
     path("me/push", v.push_token),
     path("me/rules", v.accept_rules),
@@ -12,4 +13,5 @@ urlpatterns = [path("otp/send", v.send_otp), path("otp/verify", v.verify_otp), p
     path("sessions/<int:pk>/accept", v.accept_session),
     path("sessions/<int:pk>/connected", v.connected),
     path("sessions/<int:pk>/end", v.end_session), path("sessions/<int:pk>/messages", v.messages),
+    path("me/extra", x.extra), path("me/gender", x.gender), path("favourites", x.favourite),
     path("sessions/<int:pk>/rate", v.rate), path("sessions/<int:pk>/report", v.report)]
