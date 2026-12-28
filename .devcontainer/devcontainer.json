@@ -1,0 +1,8 @@
+{
+  "name": "Baatein",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "Baatein server", "onAutoForward": "notify" } },
+  "postCreateCommand": "pip install -r baatein-backend/requirements.txt",
+  "postStartCommand": "bash .devcontainer/start.sh"
+}
