@@ -6,7 +6,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from .models import User
+from .models import Session, User
 
 AVATARS = {"female": [0, 2, 4, 6], "male": [1, 3, 5, 7], "other": list(range(8))}
 
@@ -55,3 +55,22 @@ def public_hosts(request):
     return Response({"rates": settings.RATES, "hosts": [{"id": h.pk, "name": h.name, "avatar": h.avatar,
         "language": h.language, "category": h.category,
         "rating": round(h.stars, 1) if h.stars else None} for h in q[:30]]})
+
+@api_view(["GET"])
+def recents(request):
+    me = request.user
+    as_host = me.role == "host"
+    mine = Session.objects.filter(host=me) if as_host else Session.objects.filter(caller=me)
+    blocked = set(me.blocked.values_list("pk", flat=True))
+    rows = []
+    for s in mine.filter(ended__isnull=False).select_related("host", "caller").order_by("-pk")[:50]:
+        other = s.caller if as_host else s.host
+        row = {"id": s.pk, "kind": s.kind, "started": s.started, "cost": s.cost, "rating": s.rating,
+            "seconds": int((s.ended - s.connected).total_seconds()) if s.connected and s.cost else 0,
+            "name": other.name, "avatar": other.avatar}
+        if not as_host:  # callers see host availability; hosts never see a caller’s presence
+            free = other.is_active and other.online and other.pk not in blocked
+            row.update(host=other.pk, status="busy" if free and other.busy else "online" if free else "offline",
+                last_active=other.last_login if other.is_active else None)
+        rows.append(row)
+    return Response(rows)
