@@ -17,6 +17,7 @@ export async function api(path, body) {
     const msg = data?.detail || (Array.isArray(data) ? data[0] : data && Object.values(data)[0]);
     const err = new Error(String(msg || 'Something went wrong.'));
     err.status = res.status;
+    err.data = data;
     throw err;
   }
   return data;

@@ -1,4 +1,4 @@
-// Per tab, so a caller and a host can be tested side by side.
-export const getItemAsync = async (k) => sessionStorage.getItem(k);
-export const setItemAsync = async (k, v) => sessionStorage.setItem(k, v);
-export const deleteItemAsync = async (k) => sessionStorage.removeItem(k);
+// Stays signed in until you log out. To test two accounts, use a second browser or a private window.
+export const getItemAsync = async (k) => localStorage.getItem(k);
+export const setItemAsync = async (k, v) => localStorage.setItem(k, v);
+export const deleteItemAsync = async (k) => localStorage.removeItem(k);
