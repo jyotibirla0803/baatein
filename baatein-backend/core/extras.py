@@ -1,12 +1,14 @@
 """Gender, favourite hosts and the public host list."""
 from django.conf import settings
-from django.db.models import Avg, F
+from django.db.models import Avg, F, Q
+from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from .models import Session, User
+from .models import Message, Session, User
+from . import safety, services
 
 AVATARS = {"female": [0, 2, 4, 6], "male": [1, 3, 5, 7], "other": list(range(8))}
 
@@ -74,3 +76,19 @@ def recents(request):
                 last_active=other.last_login if other.is_active else None)
         rows.append(row)
     return Response(rows)
+
+@api_view(["POST"])
+def first_message(request, pk):
+    """Messages before the chat starts. The caller pays nothing until the host replies."""
+    me = request.user
+    s = get_object_or_404(Session, Q(caller=me) | Q(host=me), pk=pk, kind="chat", ended=None)
+    text = safety.check(str(request.data.get("text", "")).strip()[:500])
+    if not text:
+        raise ValidationError("Type a message.")
+    if s.accepted is None:
+        if me.pk == s.host_id:
+            services.accept(s, me)  # replying starts the chat
+        elif s.message_set.count() >= 3:
+            raise ValidationError("Wait for the host to reply.")
+    Message.objects.create(session=s, sender=me, text=text)
+    return Response(list(s.message_set.order_by("pk").values("sender_id", "text", "at")))
