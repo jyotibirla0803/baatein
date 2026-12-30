@@ -19,6 +19,16 @@ from . import services, audio, payments, sms, safety
 class OtpThrottle(AnonRateThrottle):
     scope = "otp"
 
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def app_config(request):
+    return Response({
+        "latest_version": settings.APP_LATEST_VERSION,
+        "store_url": settings.APP_STORE_URL,
+        "force_update": settings.APP_FORCE_UPDATE,
+    })
+
 def need(request, key):
     value = request.data.get(key)
     if value in (None, ""):
@@ -49,13 +59,16 @@ def send_otp(request):
     code = f"{secrets.randbelow(10**6):06}"
     cache.set(f"otp:{phone}", [make_password(code), 0], 300)
     if not sms.configured():
-        return Response({"dev_code": code})
+        return Response({
+            "dev_code": code,
+            "existing": User.objects.filter(phone=phone).exists(),
+        })
     try:
         sms.send_otp(phone, code)
     except (OSError, ValueError):
         cache.delete(f"cool:{phone}")
         return Response({"detail": "Could not send the SMS. Try again."}, status=502)
-    return Response({"sent": True})
+    return Response({"sent": True, "existing": User.objects.filter(phone=phone).exists()})
 
 @api_view(["POST"])
 @permission_classes([AllowAny])

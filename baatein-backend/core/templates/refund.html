@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Refund policy{% endblock %}{% block heading %}Refund and cancellation policy{% endblock %}
+{% block body %}
+<p><strong>Draft for legal review.</strong> This policy applies to wallet purchases and sessions on Baatein.</p>
+<ul>
+<li>Wallet top-ups are non-transferable. Any unused wallet balance remains available until account deletion or account suspension.</li>
+<li>A failed or abandoned call is not charged unless the host accepted and billing began.</li>
+<li>For a duplicate or incorrectly captured payment, contact {{ email }} with the payment ID and account number. Requests are reviewed against the payment provider record.</li>
+<li>Refunds, if approved, are returned to the original payment method where the provider supports it. Processing time depends on the provider and bank.</li>
+<li>Deleting an account permanently removes access to any unused wallet balance.</li>
+<li>Fraud, misuse or a policy violation may cause suspension and forfeiture as permitted by law.</li>
+</ul>
+<p>Complaints: {{ officer }}, {{ email }}.</p>
+{% endblock %}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as Store from 'expo-secure-store';
 import { api, setToken } from './api';
@@ -10,7 +10,7 @@ import Recents from './Recents';
 import { Profile, Settings, Transactions, Wallet } from './Pages';
 import Session from './Session';
 import { registerPush, clearPush } from './push';
-import { Btn, Face, C, Icon, T } from './ui';
+import { Btn, Face, C, Icon, T, fail } from './ui';
 
 export default function App() {
   const [authed, setAuthed] = useState(null);
@@ -18,6 +18,7 @@ export default function App() {
   const [active, setActive] = useState(null);
   const [toRate, setToRate] = useState(null);
   const [tab, setTab] = useState('Home');
+  const [update, setUpdate] = useState(null);
 
   const activeRef = useRef(null);
 
@@ -46,6 +47,16 @@ export default function App() {
   useEffect(() => {
     Store.getItemAsync('token').then((t) => { setToken(t); setAuthed(!!t); });
   }, []);
+  useEffect(() => {
+    api('app/config').then((config) => {
+      const current = process.env.EXPO_PUBLIC_APP_VERSION || '0.1.0';
+      const parts = (v) => String(v).split('.').slice(0, 3).map((x) => Number.parseInt(x, 10) || 0);
+      const a = parts(config.latest_version);
+      const b = parts(current);
+      const newer = config.latest_version && a.some((n, i) => n !== b[i] && n > b[i]);
+      if (config.force_update || newer) setUpdate(config);
+    }).catch(() => {});
+  }, []);
   // Polling also shows hosts new sessions, until push notifications are added.
   useEffect(() => {
     if (!authed) return;
@@ -58,7 +69,14 @@ export default function App() {
   useEffect(() => (isHost ? registerPush() : undefined), [isHost]);
 
   let screen;
-  if (authed === false) screen = <Guest onToken={login} />;
+  if (update) screen = (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, padding: 24 }}>
+      <T h center>Update Baatein</T>
+      <T small center>A newer version is required. Update before continuing to use the app.</T>
+      <Btn title="Update now" onPress={() => Linking.openURL(update.store_url || `https://play.google.com/store/apps/details?id=${process.env.EXPO_PUBLIC_ANDROID_PACKAGE || 'com.example.baatein'}`).catch(fail)} />
+    </View>
+  );
+  else if (authed === false) screen = <Guest onToken={login} />;
   else if (!me) screen = <><T>Connecting…</T><Btn alt title="Log out" onPress={logout} /></>;
   else if (active) screen = <Session session={active} me={me} onAccept={(s) => { activeRef.current = s; setActive(s); }}
     onEnd={(s) => { activeRef.current = null; setActive(null); if (s?.cost && me.role === 'caller') setToRate(s); refresh(); }} />;

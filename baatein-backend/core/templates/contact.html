@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Contact{% endblock %}{% block heading %}Contact and grievance notices{% endblock %}
+{% block body %}
+<p>Business: {{ business }}</p>
+<p>Support: <a href="mailto:{{ email }}">{{ email }}</a></p>
+<p>Grievance officer: {{ officer }}</p>
+<p>For account deletion, privacy requests, payment disputes, abuse reports or legal notices, include your registered mobile number and relevant payment/session ID. Do not send passwords or full card or bank details.</p>
+<p>For urgent danger or threats, contact local emergency services. Baatein is not an emergency service.</p>
+{% endblock %}

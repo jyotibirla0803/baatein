@@ -57,6 +57,9 @@ export function Settings({ back, onLogout }) {
     <Screen title="Settings" onBack={back}>
       <Item icon="document-text-outline" title="Terms of use" onPress={() => Linking.openURL(site('terms'))} />
       <Item icon="shield-checkmark-outline" title="Privacy notice" onPress={() => Linking.openURL(site('privacy'))} />
+      <Item icon="refresh-outline" title="Refund and cancellation" onPress={() => Linking.openURL(site('refund-policy'))} />
+      <Item icon="people-outline" title="Community guidelines" onPress={() => Linking.openURL(site('community-guidelines'))} />
+      <Item icon="mail-outline" title="Contact and grievances" onPress={() => Linking.openURL(site('contact'))} />
       <Item icon="log-out-outline" title="Log out" onPress={onLogout} />
       <Item icon="trash-outline" title="Delete account" onPress={remove} />
     </Screen>
@@ -96,7 +99,12 @@ export function Edit({ me, back, refresh }) {
 export function Wallet({ me, back, refresh }) {
   const [amount, setAmount] = useState('');
   const [upi, setUpi] = useState(me.upi);
+  const [paymentConsent, setPaymentConsent] = useState(false);
   async function pay(rupees) {
+    if (!paymentConsent) {
+      fail(new Error('Accept the terms and refund policy before making a payment.'));
+      return;
+    }
     try {
       const order = await api('wallet/order', { amount: rupees });
       const result = await RazorpayCheckout.open({ ...order, currency: 'INR', name: 'Baatein', theme: { color: C.deep } });
@@ -120,6 +128,18 @@ export function Wallet({ me, back, refresh }) {
           <Btn title="Add" style={{ marginTop: 0, minWidth: 90 }} onPress={() => pay(v)} />
         </Card>
       ))}
+      {!host && <>
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: paymentConsent }}
+          onPress={() => setPaymentConsent(!paymentConsent)} style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+          <Icon name={paymentConsent ? 'checkbox' : 'square-outline'} size={24} color={C.brand} />
+          <T small style={{ flex: 1 }}>I accept the payment terms and refund policy.</T>
+        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Btn alt style={{ flex: 1 }} title="Terms" onPress={() => Linking.openURL(site('terms'))} />
+          <Btn alt style={{ flex: 1 }} title="Refund policy" onPress={() => Linking.openURL(site('refund-policy'))} />
+        </View>
+        <T small center style={{ marginTop: 8 }}>Secure payments are processed by Razorpay.</T>
+      </>}
     </Screen>
   );
 }
