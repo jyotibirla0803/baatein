@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native'
 import { api } from './api';
 import CallAudio from './CallAudio';
 import Connecting from './Connecting';
+import ChatWaiting from './ChatWaiting';
 import { Btn, C, Face, Field, Icon, T, fail } from './ui';
 
 export default function Session({ session, me, onAccept, onEnd }) {
@@ -35,10 +36,13 @@ export default function Session({ session, me, onAccept, onEnd }) {
   const centre = { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 };
 
   const other = host ? session.caller : session.host;
-  if (!session.accepted) return (
-    <Connecting me={me} other={other} host={host} kind={session.kind} onEnd={end}
-      onAccept={() => api(path + 'accept', {}).then(onAccept).catch(fail)} />
-  );
+  if (!session.accepted) {
+    const Waiting = session.kind === 'chat' ? ChatWaiting : Connecting;
+    return (
+      <Waiting me={me} other={other} host={host} kind={session.kind} onEnd={end}
+        onAccept={() => api(path + 'accept', {}).then(onAccept).catch(fail)} />
+    );
+  }
 
   if (session.kind === 'call') return (
     <View style={{ flex: 1 }}>
