@@ -53,7 +53,9 @@ export default function App() {
       const parts = (v) => String(v).split('.').slice(0, 3).map((x) => Number.parseInt(x, 10) || 0);
       const a = parts(config.latest_version);
       const b = parts(current);
-      const newer = config.latest_version && a.some((n, i) => n !== b[i] && n > b[i]);
+      // The first part that differs decides, so 0.2.0 is not treated as newer than 1.0.0.
+      const at = a.findIndex((n, i) => n !== (b[i] || 0));
+      const newer = config.latest_version && at >= 0 && a[at] > (b[at] || 0);
       if (config.force_update || newer) setUpdate(config);
     }).catch(() => {});
   }, []);
@@ -72,8 +74,9 @@ export default function App() {
   if (update) screen = (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, padding: 24 }}>
       <T h center>Update Baatein</T>
-      <T small center>A newer version is required. Update before continuing to use the app.</T>
+      <T small center>{update.force_update ? 'Update to keep using the app.' : 'A newer version is available.'}</T>
       <Btn title="Update now" onPress={() => Linking.openURL(update.store_url || `https://play.google.com/store/apps/details?id=${process.env.EXPO_PUBLIC_ANDROID_PACKAGE || 'com.example.baatein'}`).catch(fail)} />
+      {!update.force_update && <Btn alt title="Later" onPress={() => setUpdate(null)} />}
     </View>
   );
   else if (authed === false) screen = <Guest onToken={login} />;

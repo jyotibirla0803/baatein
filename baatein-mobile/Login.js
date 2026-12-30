@@ -10,23 +10,28 @@ const LANGS = ['Hindi', 'Gujarati', 'Tamil', 'English'];
 export default function Login({ onToken }) {
   const [f, set] = useState({ phone: '', code: '', dob: '', name: '', language: 'Hindi', role: 'caller', consent: false, gender: '' });
   const [sent, setSent] = useState(false);
-  const [existing, setExisting] = useState(false);
+  const [isNew, setNew] = useState(false); // known only after the code is checked
   const bind = (key) => ({ value: f[key], onChangeText: (v) => set({ ...f, [key]: v }) });
   async function send() {
     try {
       const r = await api('otp/send', { phone: f.phone });
       set({ ...f, code: r.dev_code || '' });
-      setExisting(Boolean(r.existing));
       setSent(true);
     } catch (e) { fail(e); }
   }
   async function verify() {
+    if (isNew && !(f.name.trim() && f.dob && f.gender && f.consent))
+      return fail(new Error('Fill in your name, date of birth and gender, and tick the box.'));
     try {
-      const { token } = await api('otp/verify', f);
+      // Existing accounts need only the number and code.
+      const { token } = await api('otp/verify', isNew ? f : { phone: f.phone, code: f.code });
       setToken(token);
-      if (f.gender) await api('me/gender', { gender: f.gender }).catch(() => {});
+      if (isNew) await api('me/gender', { gender: f.gender }).catch(() => {});
       onToken(token);
-    } catch (e) { fail(e); }
+    } catch (e) {
+      if (!isNew && e.data?.dob) return setNew(true);
+      fail(e);
+    }
   }
   const Role = ({ id, icon, title, note }) => (
     <Pressable style={{ flex: 1 }} onPress={() => set({ ...f, role: id })} accessibilityRole="button">
@@ -46,36 +51,35 @@ export default function Login({ onToken }) {
       {!sent ? <Btn title="Send code" onPress={send} /> : (
         <>
           <Field label="Verification code" keyboardType="number-pad" maxLength={6} {...bind('code')} />
-          {existing ? <T small style={{ marginTop: 12 }}>Welcome back. Enter the code to log in.</T> : (
-            <>
-              <T h style={{ marginTop: 20, marginBottom: 8 }}>New here?</T>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Role id="caller" icon="headset" title="I want to talk" note="Chat or call hosts" />
-                <Role id="host" icon="mic" title="I want to host" note="Earn by talking" />
-              </View>
-              <Field label="Name" {...bind('name')} />
-              <DateField label="Date of birth" value={f.dob} onChange={(dob) => set({ ...f, dob })} />
-              <T small style={{ marginVertical: 8 }}>Gender</T>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {GENDERS.map(([id, title]) => <Chip key={id} title={title} on={f.gender === id} onPress={() => set({ ...f, gender: id })} />)}
-              </View>
-              <T small style={{ marginVertical: 8 }}>Language</T>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {LANGS.map((l) => <Chip key={l} title={l} on={f.language === l} onPress={() => set({ ...f, language: l })} />)}
-              </View>
-              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: f.consent }} onPress={() => set({ ...f, consent: !f.consent })}
-                style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-                <Icon name={f.consent ? 'checkbox' : 'square-outline'} size={24} color={C.brand} />
-                <T small style={{ flex: 1 }}>I am 18 or older and accept the terms and privacy notice.</T>
-              </Pressable>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                <Btn alt style={{ flex: 1 }} title="Terms" onPress={() => Linking.openURL(site('terms'))} />
-                <Btn alt style={{ flex: 1 }} title="Privacy" onPress={() => Linking.openURL(site('privacy'))} />
-              </View>
-            </>
-          )}
-          <Btn title="Continue" onPress={verify} />
-          <Btn alt title="Change number" onPress={() => { setExisting(false); setSent(false); }} />
+          {isNew && <>
+            <T h style={{ marginTop: 20, marginBottom: 8 }}>Create your account</T>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Role id="caller" icon="headset" title="I want to talk" note="Chat or call hosts" />
+              <Role id="host" icon="mic" title="I want to host" note="Earn by talking" />
+            </View>
+            <Field label="Name" {...bind('name')} />
+            <DateField label="Date of birth" value={f.dob} onChange={(dob) => set({ ...f, dob })} />
+            <T small style={{ marginVertical: 8 }}>Gender</T>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {GENDERS.map(([id, title]) => <Chip key={id} title={title} on={f.gender === id} onPress={() => set({ ...f, gender: id })} />)}
+            </View>
+            <T small style={{ marginVertical: 8 }}>Language</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {LANGS.map((l) => <Chip key={l} title={l} on={f.language === l} onPress={() => set({ ...f, language: l })} />)}
+            </View>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: f.consent }} onPress={() => set({ ...f, consent: !f.consent })}
+              style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+              <Icon name={f.consent ? 'checkbox' : 'square-outline'} size={24} color={C.brand} />
+              <T small style={{ flex: 1 }}>I am 18 or older and accept the terms and privacy notice.</T>
+            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Btn alt style={{ flex: 1 }} title="Terms" onPress={() => Linking.openURL(site('terms'))} />
+              <Btn alt style={{ flex: 1 }} title="Privacy" onPress={() => Linking.openURL(site('privacy'))} />
+            </View>
+          </>}
+          <Btn title={isNew ? 'Create account' : 'Log in'} onPress={verify} />
+          <Btn alt title="Send a new code" onPress={send} />
+          <Btn alt title="Change number" onPress={() => { setSent(false); setNew(false); }} />
         </>
       )}
     </ScrollView>
