@@ -83,6 +83,21 @@ class Flow(APITestCase):
         body["consent"] = True
         self.assertIn("token", self.client.post("/api/otp/verify", body).data)
 
+    @override_settings(DEBUG=True)
+    def test_login_identifies_existing_user(self):
+        self.client.force_authenticate(None)
+        User.objects.create_user("9876543210", phone="9876543210")
+        response = self.client.post("/api/otp/send", {"phone": "9876543210"})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["existing"])
+
+    def test_app_config_and_public_pages(self):
+        response = self.client.get("/api/app/config")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("latest_version", response.data)
+        for path in ("privacy", "terms", "refund-policy", "community-guidelines", "contact", "delete-account"):
+            self.assertEqual(self.client.get(f"/{path}").status_code, 200)
+
     @override_settings(LIVEKIT_URL="wss://x", LIVEKIT_API_KEY="k", LIVEKIT_API_SECRET="s" * 32)
     def test_audio_only_for_live_participants(self):
         sid = self.start().data["id"]
@@ -122,7 +137,7 @@ class Flow(APITestCase):
         self.client.force_authenticate(None)
         with patch("core.sms.send_otp") as send:
             res = self.client.post("/api/otp/send", {"phone": "9876543210"})
-        self.assertEqual(res.data, {"sent": True})
+        self.assertEqual(res.data, {"sent": True, "existing": False})
         body = {"phone": "9876543210", "code": send.call_args.args[1], "dob": "1990-01-01", "consent": True}
         self.assertIn("token", self.client.post("/api/otp/verify", body).data)
 

@@ -55,6 +55,9 @@ MEDIA_ROOT = os.getenv("MEDIA_ROOT", BASE_DIR / "private_media")  # never serve 
 LEGAL = {"business": os.getenv("BUSINESS_NAME", "[Your registered business name]"),
     "email": os.getenv("SUPPORT_EMAIL", "[support email]"),
     "officer": os.getenv("GRIEVANCE_OFFICER", "[grievance officer name]")}
+APP_LATEST_VERSION = os.getenv("APP_LATEST_VERSION", "")
+APP_STORE_URL = os.getenv("APP_STORE_URL", "")
+APP_FORCE_UPDATE = os.getenv("APP_FORCE_UPDATE", "0") == "1"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

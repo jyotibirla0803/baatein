@@ -53,7 +53,10 @@ POST me/delete {"confirm":"DELETE"} erases personal data; money records are kept
 Run migrate after updating.
 
 ## Web pages
-/privacy, /terms, /delete-account. Set BUSINESS_NAME, SUPPORT_EMAIL, GRIEVANCE_OFFICER and fill the [bracketed] parts after legal review.
+/privacy, /terms, /refund-policy, /community-guidelines, /contact, /delete-account.
+Set BUSINESS_NAME, SUPPORT_EMAIL, GRIEVANCE_OFFICER and fill the [bracketed] parts after
+qualified legal review. Set APP_LATEST_VERSION and APP_STORE_URL for app update prompts;
+APP_FORCE_UPDATE=1 blocks older app sessions regardless of version comparison.
 
 ## Moderation
 Check /admin Reports daily; use "Suspend reported user". Pay Withdrawals to the shown UPI ID, then tick paid.

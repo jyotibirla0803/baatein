@@ -2,6 +2,7 @@ from django.urls import path
 from . import views as v
 from . import extras as x
 urlpatterns = [path("otp/send", v.send_otp), path("otp/verify", v.verify_otp), path("me", v.me),
+    path("app/config", v.app_config),
     path("me/push", v.push_token),
     path("me/rules", v.accept_rules),
     path("me/profile", v.profile),
