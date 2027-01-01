@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
+import RazorpayCheckout from 'react-native-razorpay';
 import { api } from './api';
+import { registerPush } from './push';
 import { Screen } from './Pages';
 import { Btn, C, Card, Chip, Face, Field, T, fail } from './ui';
 
@@ -33,6 +35,26 @@ export default function Monthly({ me, refresh }) {
   }, [host]);
   useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
   const run = (path, body) => api(path, body).then(() => { load(); refresh(); }).catch(fail);
+  // Callers need a push token for slot reminders; hosts already register one at sign-in.
+  useEffect(() => (!host && mine.length ? registerPush() : undefined), [host, mine.length > 0]);
+
+  // Pays only what the wallet is short of, then books.
+  async function payAndBook(s) {
+    try {
+      const short = s.price - me.balance;
+      if (short > 0) {
+        const order = await api('wallet/order', { amount: Math.max(50, short) });
+        const result = await RazorpayCheckout.open({ ...order, currency: 'INR', name: 'Baatein', theme: { color: C.deep } });
+        const { credited } = await api('wallet/verify', result);
+        if (!credited) throw new Error('Payment received. Book again once your balance updates.');
+      }
+      await api('bookings', { slot: s.id });
+    } catch (e) {
+      fail(new Error(e.description || e.message || 'Payment not completed.'));
+    }
+    load();
+    refresh();
+  }
 
   if (host) return (
     <Screen title="Monthly hire">
@@ -51,6 +73,8 @@ export default function Monthly({ me, refresh }) {
           <T small color={s.booked_by ? C.good : C.mut} style={{ marginTop: 8 }}>
             {s.booked_by ? `Booked by ${s.booked_by}, ${s.days_left} days left` : 'Free to book'}
           </T>
+          {s.booking && <Btn alt title="Cancel booking" onPress={() => ask('Cancel this booking?', 'The caller is refunded for the unused days.', 'Cancel booking',
+            () => run(`bookings/${s.booking}/cancel`, {}))} />}
           <Btn alt title="Remove slot" onPress={() => run(`slots/${s.id}/remove`, {})} />
         </Slot>
       ))}
@@ -73,10 +97,8 @@ export default function Monthly({ me, refresh }) {
       {slots.length === 0 && <T small center style={{ padding: 24 }}>No free slots right now.</T>}
       {slots.map((s) => (
         <Slot key={s.id} s={s}>
-          <Btn title="Book for 30 days" onPress={() => me.balance < s.price
-            ? fail(new Error(`Add money first. This slot costs ₹${s.price}.`))
-            : ask('Book this slot?', `₹${s.price} is paid now from your wallet, for ${s.start} to ${s.end} daily.`, 'Pay and book',
-              () => run('bookings', { slot: s.id }))} />
+          <Btn title={me.balance < s.price ? `Pay ₹${Math.max(50, s.price - me.balance)} and book` : 'Book for 30 days'}
+            onPress={() => ask('Book this slot?', `₹${s.price} for ${s.start} to ${s.end} daily, for 30 days.`, 'Book', () => payAndBook(s))} />
         </Slot>
       ))}
     </Screen>

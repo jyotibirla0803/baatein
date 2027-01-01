@@ -16,6 +16,7 @@ class Booking(models.Model):
     first_day = models.DateField()
     settled = models.PositiveSmallIntegerField(default=0)  # days paid out or refunded
     closed = models.BooleanField(default=False)
+    reminded_on = models.DateField(null=True, blank=True)
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:

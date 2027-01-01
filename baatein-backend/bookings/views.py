@@ -58,7 +58,7 @@ def slots(request):
     mine = []
     for s in u.slots.filter(active=True).select_related("host").order_by("start"):
         b = s.bookings.filter(closed=False).select_related("caller").first()
-        mine.append({**slot_data(s), "booked_by": (b.caller.name or "A caller") if b else None,
+        mine.append({**slot_data(s), "booking": b.pk if b else None, "booked_by": (b.caller.name or "A caller") if b else None,
             "days_left": logic.DAYS - b.settled if b else None})
     return Response(mine)
 

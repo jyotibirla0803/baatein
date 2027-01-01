@@ -10,6 +10,7 @@ from core import push, services
 from .models import Booking, Slot
 
 DAYS = 30
+REMIND_MINUTES = 10
 
 def window(booking, day):
     """Start and end of the booked slot on day 0..29."""
@@ -75,6 +76,25 @@ def settle(booking_id, cancel=False):
     b.closed = cancel or b.settled >= DAYS
     b.save(update_fields=["settled", "closed"])
     return b
+
+def remind_all():
+    """Tell both people shortly before a booked time, once per day."""
+    now = timezone.now()
+    for b in Booking.objects.filter(closed=False).select_related("slot__host", "caller"):
+        today = (timezone.localdate(now) - b.first_day).days
+        for day in (today, today + 1):  # a slot just after midnight is announced the evening before
+            if not 0 <= day < DAYS:
+                continue
+            start, _ = window(b, day)
+            if not start - timedelta(minutes=REMIND_MINUTES) <= now < start:
+                continue
+            date = b.first_day + timedelta(days=day)
+            fresh = Booking.objects.filter(pk=b.pk).exclude(reminded_on=date).update(reminded_on=date)
+            if fresh:
+                at = b.slot.start.strftime("%H:%M")
+                for user in (b.caller, b.slot.host):
+                    push.notify(user, "Your booked time is coming", f"It starts at {at}. Open Baatein.",
+                        REMIND_MINUTES * 60)
 
 def settle_all():
     for pk in Booking.objects.filter(closed=False).values_list("pk", flat=True):
