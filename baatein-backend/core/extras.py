@@ -68,7 +68,7 @@ def recents(request):
     for s in mine.filter(ended__isnull=False).select_related("host", "caller").order_by("-pk")[:50]:
         other = s.caller if as_host else s.host
         row = {"id": s.pk, "kind": s.kind, "started": s.started, "cost": s.cost, "rating": s.rating,
-            "seconds": int((s.ended - s.connected).total_seconds()) if s.connected and s.cost else 0,
+            "seconds": int((s.ended - s.connected).total_seconds()) if s.connected and (s.cost or not s.rate) else 0,
             "name": other.name, "avatar": other.avatar}
         if not as_host:  # callers see host availability; hosts never see a caller’s presence
             free = other.is_active and other.online and other.pk not in blocked

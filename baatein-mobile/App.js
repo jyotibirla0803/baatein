@@ -7,6 +7,7 @@ import Guest from './Guest';
 import Home from './Home';
 import Edit from './EditProfile';
 import Recents from './Recents';
+import Monthly from './Monthly';
 import { Profile, Settings, Transactions, Wallet } from './Pages';
 import Session from './Session';
 import { registerPush, clearPush } from './push';
@@ -101,7 +102,7 @@ export default function App() {
   );
   else {
     const props = { me, refresh, go: setTab, back: () => setTab(tab === 'Profile' ? 'Home' : 'Profile'), onLogout: logout };
-    const Page = { Home, Recents, Profile, Edit, Wallet, Transactions, Settings }[tab];
+    const Page = { Home, Monthly, Recents, Profile, Edit, Wallet, Transactions, Settings }[tab];
     screen = <Page {...props} />;
   }
 
@@ -109,9 +110,9 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg, padding: 16 }}>
         <View style={{ flex: 1 }}>{screen}</View>
-        {me && !active && !toRate && ['Home', 'Recents'].includes(tab) && (
+        {me && !active && !toRate && ['Home', 'Monthly', 'Recents'].includes(tab) && (
           <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
-            {[['Home', 'home'], ['Recents', 'time']].map(([x, icon]) => (
+            {[['Home', 'home'], ['Monthly', 'calendar'], ['Recents', 'time']].map(([x, icon]) => (
               <Pressable key={x} accessibilityRole="tab" accessibilityState={{ selected: x === tab }}
                 onPress={() => setTab(x)} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
                 <Icon name={x === tab ? icon : `${icon}-outline`} size={24} color={x === tab ? C.brand : C.mut} />
